@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { soundEngine } from './audio/soundEngine';
 import { AudioToggleButton } from './components/AudioToggleButton';
 import { HomeButton } from './components/HomeButton';
+import { StonesMode } from './modes/StonesMode';
 
 export type AppMode = 'home' | 'stones' | 'add';
 
@@ -164,7 +165,7 @@ export function App() {
         </main>
       )}
 
-      {mode === 'stones' && <section data-testid="stones-placeholder" />}
+      {mode === 'stones' && <StonesMode />}
       {mode === 'add' && <section data-testid="add-placeholder" />}
     </div>
   );
