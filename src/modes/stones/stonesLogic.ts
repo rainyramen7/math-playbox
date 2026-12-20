@@ -1,15 +1,5 @@
 import { TODDLER_PALETTE, type ColorSwatch } from '../../palette';
-
-export type StoneRange = '1-10' | '11-20' | '21-30' | '31-50';
-
-export const STONE_RANGES: readonly StoneRange[] = ['1-10', '11-20', '21-30', '31-50'] as const;
-
-export interface Rect {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
+import type { CritterKind, GoalKind } from './critterSvgs';
 
 export interface BridgeStone {
   index: number;
@@ -20,20 +10,19 @@ export interface BridgeStone {
 }
 
 export interface StoneChoice {
-  id: string;
   value: number;
   color: ColorSwatch;
-  used: boolean;
 }
 
 export interface StonesRound {
-  range: StoneRange;
   roundIndex: number;
   stones: BridgeStone[];
+  gapIndex: number;
   choices: StoneChoice[];
-  activeGapIndex: number | null;
-  frogIndex: number;
-  missesOnCurrentGap: number;
+  critter: CritterKind;
+  goal: GoalKind;
+  critterIndex: number;
+  misses: number;
   complete: boolean;
 }
 
@@ -45,60 +34,36 @@ export interface PlaceStoneResult {
   shouldHint?: boolean;
 }
 
-interface CuratedRun {
+interface CuratedStep {
   start: number;
-  singleGapIndex: number;
-  doubleGapIndices: [number, number];
+  gapIndex: 1 | 2 | 3;
 }
 
-const CURATED_RUNS: Record<StoneRange, readonly CuratedRun[]> = {
-  '1-10': [
-    { start: 1, singleGapIndex: 2, doubleGapIndices: [1, 3] },
-    { start: 4, singleGapIndex: 3, doubleGapIndices: [2, 4] },
-    { start: 6, singleGapIndex: 2, doubleGapIndices: [1, 4] },
-    { start: 2, singleGapIndex: 4, doubleGapIndices: [2, 3] },
-    { start: 5, singleGapIndex: 1, doubleGapIndices: [1, 3] },
-    { start: 8, singleGapIndex: 2, doubleGapIndices: [2, 4] },
-  ],
-  '11-20': [
-    { start: 11, singleGapIndex: 2, doubleGapIndices: [1, 3] },
-    { start: 18, singleGapIndex: 2, doubleGapIndices: [2, 4] },
-    { start: 14, singleGapIndex: 3, doubleGapIndices: [1, 4] },
-    { start: 16, singleGapIndex: 4, doubleGapIndices: [2, 3] },
-    { start: 12, singleGapIndex: 2, doubleGapIndices: [1, 3] },
-    { start: 17, singleGapIndex: 3, doubleGapIndices: [1, 3] },
-  ],
-  '21-30': [
-    { start: 21, singleGapIndex: 2, doubleGapIndices: [1, 3] },
-    { start: 28, singleGapIndex: 2, doubleGapIndices: [2, 4] },
-    { start: 24, singleGapIndex: 3, doubleGapIndices: [1, 4] },
-    { start: 26, singleGapIndex: 4, doubleGapIndices: [2, 3] },
-    { start: 22, singleGapIndex: 1, doubleGapIndices: [1, 3] },
-    { start: 27, singleGapIndex: 3, doubleGapIndices: [2, 4] },
-  ],
-  '31-50': [
-    { start: 31, singleGapIndex: 2, doubleGapIndices: [1, 3] },
-    { start: 38, singleGapIndex: 2, doubleGapIndices: [2, 4] },
-    { start: 46, singleGapIndex: 4, doubleGapIndices: [2, 4] },
-    { start: 34, singleGapIndex: 3, doubleGapIndices: [1, 4] },
-    { start: 42, singleGapIndex: 2, doubleGapIndices: [1, 3] },
-    { start: 39, singleGapIndex: 1, doubleGapIndices: [1, 3] },
-    { start: 44, singleGapIndex: 3, doubleGapIndices: [2, 4] },
-    { start: 36, singleGapIndex: 4, doubleGapIndices: [1, 4] },
-  ],
-};
+// Gentle progression from 1..4 all the way up to 47..50, hitting decade transitions along the way.
+const CURATED_STEPS: readonly CuratedStep[] = [
+  { start: 1, gapIndex: 2 }, // 1, 2, ?, 4
+  { start: 2, gapIndex: 3 }, // 2, 3, 4, ?
+  { start: 4, gapIndex: 1 }, // 4, ?, 6, 7
+  { start: 6, gapIndex: 1 }, // 6, ?, 8, 9
+  { start: 7, gapIndex: 3 }, // 7, 8, 9, ?
+  { start: 8, gapIndex: 2 }, // 8, 9, ?, 11
+  { start: 11, gapIndex: 2 }, // 11, 12, ?, 14
+  { start: 14, gapIndex: 3 }, // 14, 15, 16, ?
+  { start: 17, gapIndex: 2 }, // 17, 18, ?, 20
+  { start: 18, gapIndex: 2 }, // 18, 19, ?, 21
+  { start: 21, gapIndex: 1 }, // 21, ?, 23, 24
+  { start: 24, gapIndex: 3 }, // 24, 25, 26, ?
+  { start: 28, gapIndex: 2 }, // 28, 29, ?, 31
+  { start: 31, gapIndex: 2 }, // 31, 32, ?, 34
+  { start: 35, gapIndex: 1 }, // 35, ?, 37, 38
+  { start: 38, gapIndex: 2 }, // 38, 39, ?, 41
+  { start: 43, gapIndex: 3 }, // 43, 44, 45, ?
+  { start: 47, gapIndex: 2 }, // 47, 48, ?, 50
+];
 
-function findNextGapIndex(stones: readonly BridgeStone[]): number | null {
-  const next = stones.find((s) => s.isGap && !s.filled);
-  return next ? next.index : null;
-}
-
-function computeFrogIndex(stones: readonly BridgeStone[], activeGapIndex: number | null): number {
-  if (activeGapIndex === null) {
-    return stones.length - 1;
-  }
-  return Math.max(0, activeGapIndex - 1);
-}
+const CRITTERS: readonly CritterKind[] = ['frog', 'bunny', 'duck', 'dino'];
+const GOALS: readonly GoalKind[] = ['star', 'berry'];
+const CHOICE_COLORS = [1, 8, 6]; // tangerine, magenta, royal
 
 function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
   const arr = [...items];
@@ -111,173 +76,110 @@ function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
   return arr;
 }
 
-function pickDistractorValues(
-  neededValues: readonly number[],
-  forbiddenValues: Set<number>,
-  count: number,
-  rng: () => number,
-): number[] {
-  const anchor = neededValues[0] ?? 5;
-  const nearOffsets = [-1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6];
-  const candidates: number[] = [];
-
-  for (const offset of nearOffsets) {
-    const v = anchor + offset;
-    if (v >= 1 && v <= 50 && !forbiddenValues.has(v) && !candidates.includes(v)) {
-      candidates.push(v);
+function pickDistractors(target: number, visibleValues: Set<number>, rng: () => number): number[] {
+  const offsets = [-1, 1, -2, 2, -3, 3, -4, 4, -5, 5];
+  const pool: number[] = [];
+  for (const offset of offsets) {
+    const v = target + offset;
+    if (v >= 1 && v <= 50 && v !== target && !visibleValues.has(v) && !pool.includes(v)) {
+      pool.push(v);
     }
   }
-
+  const near = shuffleWithRng(pool.slice(0, Math.min(5, pool.length)), rng);
   const picked: number[] = [];
-  const shuffledNear = shuffleWithRng(candidates.slice(0, Math.min(6, candidates.length)), rng);
-  for (const v of shuffledNear) {
-    if (picked.length >= count) break;
+  for (const v of near) {
+    if (picked.length >= 2) break;
     picked.push(v);
-    forbiddenValues.add(v);
   }
-
-  for (const v of candidates) {
-    if (picked.length >= count) break;
-    if (!forbiddenValues.has(v)) {
+  for (const v of pool) {
+    if (picked.length >= 2) break;
+    if (!picked.includes(v)) picked.push(v);
+  }
+  for (let v = 1; v <= 50 && picked.length < 2; v++) {
+    if (v !== target && !visibleValues.has(v) && !picked.includes(v)) {
       picked.push(v);
-      forbiddenValues.add(v);
     }
   }
-
-  // Absolute fallback scan within [1, 50]
-  for (let v = 1; v <= 50 && picked.length < count; v++) {
-    if (!forbiddenValues.has(v)) {
-      picked.push(v);
-      forbiddenValues.add(v);
-    }
-  }
-
   return picked;
 }
 
 export function createStonesRound(
-  range: StoneRange,
   roundIndex: number,
   rng: () => number = Math.random,
 ): StonesRound {
   const normalizedIdx = Math.max(0, Math.floor(roundIndex));
-  const runs = CURATED_RUNS[range];
-  const run = runs[normalizedIdx % runs.length];
-  const start = Math.max(1, Math.min(46, run.start));
+  const step = CURATED_STEPS[normalizedIdx % CURATED_STEPS.length];
+  const start = Math.max(1, Math.min(47, step.start));
+  const gapIndex = step.gapIndex;
 
-  const useTwoGaps = normalizedIdx >= 2 && normalizedIdx % 2 === 0;
-  const gapSet = new Set<number>(
-    useTwoGaps ? run.doubleGapIndices : [run.singleGapIndex],
-  );
-  // Guarantee index 0 is never a gap
-  gapSet.delete(0);
-
-  const colorOffset = (STONE_RANGES.indexOf(range) * 3 + normalizedIdx * 2) % TODDLER_PALETTE.length;
-
-  const stones: BridgeStone[] = Array.from({ length: 5 }, (_, index) => {
-    const isGap = gapSet.has(index);
+  const stoneColors = [5, 4, 7, 0]; // sky, emerald, purple, coral
+  const stones: BridgeStone[] = Array.from({ length: 4 }, (_, index) => {
+    const isGap = index === gapIndex;
     return {
       index,
       value: start + index,
       isGap,
       filled: !isGap,
-      color: TODDLER_PALETTE[(colorOffset + index * 2) % TODDLER_PALETTE.length],
+      color: TODDLER_PALETTE[(stoneColors[index] + (normalizedIdx % 3 === 0 ? 0 : normalizedIdx)) % TODDLER_PALETTE.length],
     };
   });
 
-  const missingValues = stones.filter((s) => s.isGap).map((s) => s.value);
-  const forbidden = new Set<number>(stones.map((s) => s.value));
-  const distractorsNeeded = Math.max(0, 3 - missingValues.length);
-  const distractors = pickDistractorValues(missingValues, forbidden, distractorsNeeded, rng);
+  const target = stones[gapIndex].value;
+  const visibleValues = new Set(stones.filter((s) => !s.isGap).map((s) => s.value));
+  const distractors = pickDistractors(target, visibleValues, rng);
+  const sortedChoiceVals = shuffleWithRng([target, ...distractors], rng);
 
-  const rawValues = shuffleWithRng([...missingValues, ...distractors], rng);
-  const choices: StoneChoice[] = rawValues.map((value, i) => ({
-    id: `stone-choice-${normalizedIdx}-${value}`,
+  const choices: StoneChoice[] = sortedChoiceVals.map((value, i) => ({
     value,
-    color: TODDLER_PALETTE[(colorOffset + 1 + i * 3) % TODDLER_PALETTE.length],
-    used: false,
+    color: TODDLER_PALETTE[CHOICE_COLORS[i % CHOICE_COLORS.length]],
   }));
 
-  const activeGapIndex = findNextGapIndex(stones);
   return {
-    range,
     roundIndex: normalizedIdx,
     stones,
+    gapIndex,
     choices,
-    activeGapIndex,
-    frogIndex: computeFrogIndex(stones, activeGapIndex),
-    missesOnCurrentGap: 0,
-    complete: activeGapIndex === null,
+    critter: CRITTERS[normalizedIdx % CRITTERS.length],
+    goal: GOALS[normalizedIdx % GOALS.length],
+    critterIndex: Math.max(0, gapIndex - 1),
+    misses: 0,
+    complete: false,
   };
 }
 
-export function tryPlaceStone(round: StonesRound, choiceId: string): PlaceStoneResult {
-  if (round.complete || round.activeGapIndex === null) {
+export function tryPlaceStone(round: StonesRound, chosenValue: number): PlaceStoneResult {
+  if (round.complete) {
     return { round, outcome: 'ignored' };
   }
 
-  const choice = round.choices.find((c) => c.id === choiceId && !c.used);
-  if (!choice) {
-    return { round, outcome: 'ignored' };
-  }
-
-  const gapIdx = round.activeGapIndex;
-  const gapStone = round.stones[gapIdx];
-
-  if (choice.value === gapStone.value) {
+  const target = round.stones[round.gapIndex].value;
+  if (chosenValue === target) {
+    const choiceColor = round.choices.find((c) => c.value === chosenValue)?.color;
     const nextStones = round.stones.map((s) =>
-      s.index === gapIdx ? { ...s, filled: true, color: choice.color } : s,
+      s.index === round.gapIndex
+        ? { ...s, filled: true, color: choiceColor ?? s.color }
+        : s,
     );
-    const nextChoices = round.choices.map((c) =>
-      c.id === choice.id ? { ...c, used: true } : c,
-    );
-    const nextGapIdx = findNextGapIndex(nextStones);
-    const nextRound: StonesRound = {
-      ...round,
-      stones: nextStones,
-      choices: nextChoices,
-      activeGapIndex: nextGapIdx,
-      frogIndex: computeFrogIndex(nextStones, nextGapIdx),
-      missesOnCurrentGap: 0,
-      complete: nextGapIdx === null,
-    };
     return {
-      round: nextRound,
+      round: {
+        ...round,
+        stones: nextStones,
+        critterIndex: nextStones.length - 1,
+        complete: true,
+      },
       outcome: 'correct',
-      placedValue: choice.value,
+      placedValue: target,
     };
   }
 
-  const nextMisses = round.missesOnCurrentGap + 1;
-  const cueValues = round.stones.slice(0, gapIdx).map((s) => s.value);
+  const nextMisses = round.misses + 1;
   return {
     round: {
       ...round,
-      missesOnCurrentGap: nextMisses,
+      misses: nextMisses,
     },
     outcome: 'wrong',
-    cueValues,
+    cueValues: round.stones.slice(0, round.gapIndex).map((s) => s.value),
     shouldHint: nextMisses >= 2,
   };
-}
-
-export function evaluateStoneDrop(choiceRect: Rect, gapRect: Rect): 'snap' | 'cancel' {
-  const cx1 = choiceRect.left + choiceRect.width / 2;
-  const cy1 = choiceRect.top + choiceRect.height / 2;
-  const cx2 = gapRect.left + gapRect.width / 2;
-  const cy2 = gapRect.top + gapRect.height / 2;
-  const dist = Math.hypot(cx1 - cx2, cy1 - cy2);
-
-  if (dist <= 96) {
-    return 'snap';
-  }
-
-  const pad = 24;
-  const overlaps =
-    choiceRect.left <= gapRect.left + gapRect.width + pad &&
-    choiceRect.left + choiceRect.width >= gapRect.left - pad &&
-    choiceRect.top <= gapRect.top + gapRect.height + pad &&
-    choiceRect.top + choiceRect.height >= gapRect.top - pad;
-
-  return overlaps ? 'snap' : 'cancel';
 }

@@ -21,7 +21,10 @@ function resolveDefaultEnv(): SoundEnv {
   if (typeof window === 'undefined') {
     return {};
   }
-  const win = window as Window & { webkitAudioContext?: typeof AudioContext };
+  const win = window as Window & {
+    AudioContext?: typeof AudioContext;
+    webkitAudioContext?: typeof AudioContext;
+  };
   return {
     AudioContextCtor: win.AudioContext ?? win.webkitAudioContext,
     speechSynthesis: 'speechSynthesis' in window ? window.speechSynthesis : undefined,

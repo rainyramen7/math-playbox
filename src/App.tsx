@@ -3,9 +3,11 @@ import { soundEngine } from './audio/soundEngine';
 import { AudioToggleButton } from './components/AudioToggleButton';
 import { HomeButton } from './components/HomeButton';
 import { AddMode } from './modes/AddMode';
+import { CritterSvg, GoalSvg } from './modes/stones/critterSvgs';
 import { StonesMode } from './modes/StonesMode';
+import { SubtractMode } from './modes/SubtractMode';
 
-export type AppMode = 'home' | 'stones' | 'add';
+export type AppMode = 'home' | 'stones' | 'add' | 'subtract';
 
 export function App() {
   const [mode, setMode] = useState<AppMode>('home');
@@ -31,136 +33,93 @@ export function App() {
 
       {mode === 'home' && (
         <main className="home-screen" aria-label="Math Playbox Home">
-          <div className="home-tiles">
+          <div className="home-tiles home-tiles--three">
             <button
               type="button"
               className="home-tile home-tile--stones"
               aria-label="Rainbow Stepping Stones"
               onClick={() => setMode('stones')}
             >
-              <svg className="home-tile-art" viewBox="0 0 280 220" fill="none" aria-hidden="true">
-                {/* Pond water oval */}
-                <ellipse cx="140" cy="146" rx="126" ry="58" fill="#CBF5F0" stroke="#2EC4B6" strokeWidth="5" />
-                <path d="M52 178 Q92 170 132 178" stroke="#8CE4DA" strokeWidth="4" strokeLinecap="round" />
-                <path d="M168 182 Q204 175 234 182" stroke="#8CE4DA" strokeWidth="4" strokeLinecap="round" />
-
-                {/* Stepping Stone 18 */}
-                <ellipse cx="64" cy="144" rx="38" ry="28" fill="#38B6FF" stroke="#2D2A32" strokeWidth="6" />
-                <text x="64" y="154" textAnchor="middle" fill="#FFFFFF" fontSize="30" fontWeight="900">18</text>
-
-                {/* Missing Stone ? */}
-                <ellipse
-                  cx="144"
-                  cy="128"
-                  rx="38"
-                  ry="28"
-                  fill="#FFF2C2"
-                  stroke="#FF9F1C"
-                  strokeWidth="6"
-                  strokeDasharray="10 7"
-                />
-                <text x="144" y="139" textAnchor="middle" fill="#FF9F1C" fontSize="34" fontWeight="900">?</text>
-
-                {/* Stepping Stone 20 */}
-                <ellipse cx="220" cy="146" rx="38" ry="28" fill="#9B5DE5" stroke="#2D2A32" strokeWidth="6" />
-                <text x="220" y="156" textAnchor="middle" fill="#FFFFFF" fontSize="30" fontWeight="900">20</text>
-
-                {/* Cute hopping frog on stone 18 */}
-                <g transform="translate(26 36)">
-                  <ellipse cx="42" cy="64" rx="30" ry="24" fill="#8AC926" stroke="#2D2A32" strokeWidth="5" />
-                  <circle cx="28" cy="40" r="12" fill="#8AC926" stroke="#2D2A32" strokeWidth="5" />
-                  <circle cx="56" cy="40" r="12" fill="#8AC926" stroke="#2D2A32" strokeWidth="5" />
-                  <circle cx="28" cy="39" r="6" fill="#FFFFFF" />
-                  <circle cx="56" cy="39" r="6" fill="#FFFFFF" />
-                  <circle cx="29" cy="39" r="3.2" fill="#2D2A32" />
-                  <circle cx="57" cy="39" r="3.2" fill="#2D2A32" />
-                  <circle cx="22" cy="62" r="5" fill="#FF9F9F" opacity="0.7" />
-                  <circle cx="62" cy="62" r="5" fill="#FF9F9F" opacity="0.7" />
-                  <path d="M30 66 Q42 77 54 66" stroke="#2D2A32" strokeWidth="4.5" strokeLinecap="round" />
-                </g>
-
-                {/* Hop trail arc & sparkles */}
-                <path
-                  d="M96 68 Q128 32 152 82"
-                  stroke="#FFCA3A"
-                  strokeWidth="5"
-                  strokeLinecap="round"
-                  strokeDasharray="8 9"
-                />
-                <polygon
-                  points="212,34 217,46 230,47 220,56 223,68 212,61 201,68 204,56 194,47 207,46"
-                  fill="#FFCA3A"
-                  stroke="#2D2A32"
-                  strokeWidth="3"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <div className="home-tile-hero">
+                <CritterSvg kind="frog" className="home-tile-critter" />
+                <GoalSvg kind="star" size={44} />
+              </div>
+              <div className="home-tile-pills" aria-hidden="true">
+                <span className="home-pill" style={{ backgroundColor: '#38B6FF', color: '#FFFFFF' }}>
+                  1
+                </span>
+                <span className="home-pill home-pill--gap">?</span>
+                <span className="home-pill" style={{ backgroundColor: '#9B5DE5', color: '#FFFFFF' }}>
+                  3
+                </span>
+              </div>
             </button>
 
             <button
               type="button"
               className="home-tile home-tile--add"
-              aria-label="Rainbow Bowl Add"
+              aria-label="Rainbow Add"
               onClick={() => setMode('add')}
             >
-              <svg className="home-tile-art" viewBox="0 0 280 220" fill="none" aria-hidden="true">
-                {/* Two red strawberries on left */}
-                <g transform="translate(36 28)">
+              <svg className="home-tile-svg" viewBox="0 0 220 130" fill="none" aria-hidden="true">
+                <g transform="translate(18 22)">
                   <path
-                    d="M24 14 C10 14 4 28 12 44 C17 54 24 58 24 58 C24 58 31 54 36 44 C44 28 38 14 24 14 Z"
+                    d="M36 16 C16 16 8 34 18 56 C25 70 33 74 36 74 C39 74 47 70 54 56 C64 34 56 16 36 16 Z"
                     fill="#FF4D6D"
                     stroke="#2D2A32"
-                    strokeWidth="4.5"
+                    strokeWidth="5.5"
+                    strokeLinejoin="round"
                   />
-                  <path d="M14 14 L24 20 L34 14 L24 8 Z" fill="#8AC926" stroke="#2D2A32" strokeWidth="3.5" strokeLinejoin="round" />
-                  <circle cx="20" cy="30" r="2.2" fill="#FFF2C2" />
-                  <circle cx="29" cy="34" r="2.2" fill="#FFF2C2" />
-                  <circle cx="23" cy="44" r="2.2" fill="#FFF2C2" />
-                </g>
-                <g transform="translate(80 34)">
                   <path
-                    d="M22 14 C10 14 4 26 11 41 C16 50 22 54 22 54 C22 54 28 50 33 41 C40 26 34 14 22 14 Z"
-                    fill="#FF4D6D"
+                    d="M21 18 L30 24 L36 15 L42 24 L51 18 L43 9 L36 12 L29 9 Z"
+                    fill="#8AC926"
                     stroke="#2D2A32"
-                    strokeWidth="4.5"
+                    strokeWidth="4.2"
+                    strokeLinejoin="round"
                   />
-                  <path d="M13 14 L22 19 L31 14 L22 9 Z" fill="#8AC926" stroke="#2D2A32" strokeWidth="3.5" strokeLinejoin="round" />
-                  <circle cx="19" cy="30" r="2" fill="#FFF2C2" />
-                  <circle cx="27" cy="36" r="2" fill="#FFF2C2" />
+                  <circle cx="28" cy="39" r="2.8" fill="#FFF2C2" />
+                  <circle cx="44" cy="39" r="2.8" fill="#FFF2C2" />
+                  <circle cx="36" cy="54" r="2.8" fill="#FFF2C2" />
                 </g>
 
-                {/* Glowing + badge */}
-                <circle cx="152" cy="64" r="22" fill="#FFCA3A" stroke="#2D2A32" strokeWidth="5" />
-                <path d="M152 53 V75 M141 64 H163" stroke="#2D2A32" strokeWidth="5.5" strokeLinecap="round" />
+                <circle cx="112" cy="64" r="22" fill="#FFCA3A" stroke="#2D2A32" strokeWidth="5" />
+                <path d="M112 52 V76 M100 64 H124" stroke="#2D2A32" strokeWidth="5.8" strokeLinecap="round" />
 
-                {/* One sky blueberry on right */}
-                <g transform="translate(194 34)">
-                  <circle cx="26" cy="32" r="24" fill="#38B6FF" stroke="#2D2A32" strokeWidth="5" />
-                  <circle cx="18" cy="24" r="6" fill="rgba(255,255,255,0.5)" />
-                  <path d="M18 10 L26 16 L34 10" stroke="#2D2A32" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+                <g transform="translate(136 22)">
+                  <circle cx="36" cy="46" r="29" fill="#38B6FF" stroke="#2D2A32" strokeWidth="5.5" />
+                  <circle cx="25" cy="35" r="7" fill="rgba(255,255,255,0.48)" />
+                  <path d="M25 18 L32 25 L36 15 L40 25 L47 18" stroke="#2D2A32" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
                 </g>
-
-                {/* Smiling Rainbow Bowl */}
-                <path
-                  d="M44 126 H236 C234 176 196 202 140 202 C84 202 46 176 44 126 Z"
-                  fill="#FF9F1C"
-                  stroke="#2D2A32"
-                  strokeWidth="6"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M54 146 H226 C220 170 186 188 140 188 C94 188 60 170 54 146 Z"
-                  fill="#FFCA3A"
-                />
-                <path
-                  d="M72 168 H208 C196 184 170 194 140 194 C110 194 84 184 72 168 Z"
-                  fill="#2EC4B6"
-                />
-                <rect x="34" y="114" width="212" height="22" rx="11" fill="#F15BB5" stroke="#2D2A32" strokeWidth="6" />
-                <circle cx="114" cy="158" r="6" fill="#2D2A32" />
-                <circle cx="166" cy="158" r="6" fill="#2D2A32" />
-                <path d="M122 172 Q140 186 158 172" stroke="#2D2A32" strokeWidth="5" strokeLinecap="round" />
               </svg>
+              <div className="home-tile-badge" style={{ backgroundColor: '#8AC926' }} aria-hidden="true">
+                = 2
+              </div>
+            </button>
+
+            <button
+              type="button"
+              className="home-tile home-tile--subtract"
+              aria-label="Pop and Take Away"
+              onClick={() => setMode('subtract')}
+            >
+              <svg className="home-tile-svg" viewBox="0 0 220 130" fill="none" aria-hidden="true">
+                <g transform="translate(36 4)">
+                  <path d="M36 80 Q32 104 40 120" stroke="#2D2A32" strokeWidth="4.5" strokeLinecap="round" />
+                  <ellipse cx="36" cy="44" rx="30" ry="36" fill="#38B6FF" stroke="#2D2A32" strokeWidth="5.5" />
+                  <ellipse cx="25" cy="29" rx="6.5" ry="11" fill="rgba(255,255,255,0.48)" transform="rotate(18 25 29)" />
+                  <polygon points="30,78 42,78 36,86" fill="#38B6FF" stroke="#2D2A32" strokeWidth="4" strokeLinejoin="round" />
+                </g>
+                <g transform="translate(114 6)">
+                  <path d="M36 80 Q32 104 40 120" stroke="#2D2A32" strokeWidth="4.5" strokeLinecap="round" />
+                  <ellipse cx="36" cy="44" rx="35" ry="41" fill="none" stroke="#FF9F1C" strokeWidth="5.5" strokeDasharray="9 7" />
+                  <ellipse cx="36" cy="44" rx="29" ry="35" fill="#FF4D6D" stroke="#2D2A32" strokeWidth="5.5" />
+                  <path d="M24 44 H48" stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round" />
+                  <polygon points="30,77 42,77 36,85" fill="#FF4D6D" stroke="#2D2A32" strokeWidth="4" strokeLinejoin="round" />
+                </g>
+              </svg>
+              <div className="home-tile-badge" style={{ backgroundColor: '#F15BB5' }} aria-hidden="true">
+                − 1
+              </div>
             </button>
           </div>
         </main>
@@ -168,6 +127,7 @@ export function App() {
 
       {mode === 'stones' && <StonesMode />}
       {mode === 'add' && <AddMode />}
+      {mode === 'subtract' && <SubtractMode />}
     </div>
   );
 }

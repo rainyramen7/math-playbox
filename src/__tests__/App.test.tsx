@@ -8,11 +8,12 @@ describe('Math Playbox App shell', () => {
     soundEngine.setEnabled(false);
   });
 
-  it('renders 2 visual game tiles on Home screen and audio toggle starts muted', () => {
+  it('renders 3 visual game tiles on Home screen and audio toggle starts muted', () => {
     render(<App />);
 
     expect(screen.getByRole('button', { name: 'Rainbow Stepping Stones' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Rainbow Bowl Add' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rainbow Add' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Pop and Take Away' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Home' })).not.toBeInTheDocument();
 
     const audioBtn = screen.getByRole('button', { name: /sound/i });
@@ -33,23 +34,17 @@ describe('Math Playbox App shell', () => {
     expect(soundEngine.isEnabled()).toBe(false);
   });
 
-  it('navigating into a game shows Home button and returning Home stops speech', () => {
+  it('navigating into each game shows Home button and returning Home stops speech', () => {
     const stopSpy = vi.spyOn(soundEngine, 'stopSpeech');
     render(<App />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rainbow Stepping Stones' }));
-    expect(screen.getByRole('button', { name: 'Home' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Rainbow Stepping Stones' })).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
-    expect(stopSpy).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Rainbow Stepping Stones' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Rainbow Bowl Add' })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Rainbow Bowl Add' }));
-    expect(screen.getByRole('button', { name: 'Home' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Home' }));
-    expect(screen.getByRole('button', { name: 'Rainbow Bowl Add' })).toBeInTheDocument();
+    for (const label of ['Rainbow Stepping Stones', 'Rainbow Add', 'Pop and Take Away']) {
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      expect(screen.getByRole('button', { name: 'Home' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Home' }));
+      expect(stopSpy).toHaveBeenCalled();
+      expect(screen.getByRole('button', { name: label })).toBeInTheDocument();
+    }
     stopSpy.mockRestore();
   });
 });

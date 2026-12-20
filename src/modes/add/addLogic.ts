@@ -1,9 +1,5 @@
 import { pickContrastingPair, TODDLER_PALETTE, type ColorSwatch } from '../../palette';
 
-export type AddRange = '1-5' | '6-10';
-
-export const ADD_RANGES: readonly AddRange[] = ['1-5', '6-10'] as const;
-
 export type TreatKind =
   | 'strawberry'
   | 'blueberry'
@@ -14,23 +10,12 @@ export type TreatKind =
   | 'heart'
   | 'gem';
 
-export interface AddItem {
-  id: string;
-  side: 'left' | 'right';
-  indexInGroup: number;
-  treat: TreatKind;
-  color: ColorSwatch;
-  inBowl: boolean;
-  bowlOrder: number | null;
-}
-
 export interface AddChoice {
   value: number;
   color: ColorSwatch;
 }
 
 export interface AddRound {
-  range: AddRange;
   roundIndex: number;
   leftCount: number;
   rightCount: number;
@@ -39,17 +24,9 @@ export interface AddRound {
   rightColor: ColorSwatch;
   leftTreat: TreatKind;
   rightTreat: TreatKind;
-  items: AddItem[];
-  movedCount: number;
-  phase: 'combine' | 'pick' | 'complete';
   choices: AddChoice[];
   misses: number;
-}
-
-export interface MoveItemResult {
-  round: AddRound;
-  movedItem: AddItem | null;
-  newCount: number;
+  complete: boolean;
 }
 
 export interface PickSumResult {
@@ -58,35 +35,25 @@ export interface PickSumResult {
   shouldHint: boolean;
 }
 
-const PAIRS_BY_RANGE: Record<AddRange, readonly [number, number][]> = {
-  '1-5': [
-    [1, 1],
-    [2, 1],
-    [1, 2],
-    [2, 2],
-    [3, 1],
-    [1, 3],
-    [3, 2],
-    [2, 3],
-    [4, 1],
-    [1, 4],
-  ],
-  '6-10': [
-    [3, 3],
-    [4, 2],
-    [5, 1],
-    [4, 3],
-    [5, 2],
-    [4, 4],
-    [5, 3],
-    [6, 2],
-    [5, 4],
-    [6, 3],
-    [5, 5],
-    [7, 3],
-    [6, 4],
-  ],
-};
+// Gentle progression from tiny sums (1+1, 1+2) up to 10 (5+5)
+const CURATED_PAIRS: readonly [number, number][] = [
+  [1, 1],
+  [1, 2],
+  [2, 1],
+  [2, 2],
+  [3, 1],
+  [2, 3],
+  [3, 2],
+  [4, 1],
+  [3, 3],
+  [4, 2],
+  [4, 3],
+  [5, 2],
+  [4, 4],
+  [5, 3],
+  [5, 4],
+  [5, 5],
+];
 
 interface TreatPairSpec {
   leftTreat: TreatKind;
@@ -104,6 +71,8 @@ const TREAT_PAIRS: readonly TreatPairSpec[] = [
   { leftTreat: 'strawberry', rightTreat: 'star', leftColorId: 'coral', rightColorId: 'marigold' },
 ];
 
+const CHOICE_COLOR_INDICES = [5, 4, 7]; // sky, emerald, purple
+
 function findSwatch(id: string, fallback: ColorSwatch): ColorSwatch {
   return TODDLER_PALETTE.find((c) => c.id === id) ?? fallback;
 }
@@ -119,134 +88,66 @@ function shuffleWithRng<T>(items: readonly T[], rng: () => number): T[] {
   return arr;
 }
 
-function buildSumChoices(sum: number, seed: number, rng: () => number): AddChoice[] {
+function buildChoices(sum: number, rng: () => number): AddChoice[] {
   const offsets = [-1, 1, -2, 2, -3, 3];
   const distractors: number[] = [];
 
   for (const offset of offsets) {
     if (distractors.length >= 2) break;
     const candidate = sum + offset;
-    if (candidate >= 2 && candidate <= 10 && candidate !== sum && !distractors.includes(candidate)) {
+    if (candidate >= 1 && candidate <= 10 && candidate !== sum && !distractors.includes(candidate)) {
       distractors.push(candidate);
     }
   }
 
-  for (let v = 2; v <= 10 && distractors.length < 2; v++) {
+  for (let v = 1; v <= 10 && distractors.length < 2; v++) {
     if (v !== sum && !distractors.includes(v)) {
       distractors.push(v);
     }
   }
 
-  const values = shuffleWithRng([sum, ...distractors], rng);
-  return values.map((value, i) => ({
+  return shuffleWithRng([sum, ...distractors], rng).map((value, i) => ({
     value,
-    color: TODDLER_PALETTE[(seed * 2 + i * 3) % TODDLER_PALETTE.length],
+    color: TODDLER_PALETTE[CHOICE_COLOR_INDICES[i % CHOICE_COLOR_INDICES.length]],
   }));
 }
 
 export function createAddRound(
-  range: AddRange,
   roundIndex: number,
   rng: () => number = Math.random,
 ): AddRound {
   const normalizedIdx = Math.max(0, Math.floor(roundIndex));
-  const pairs = PAIRS_BY_RANGE[range];
-  const [leftCount, rightCount] = pairs[normalizedIdx % pairs.length];
+  const [leftCount, rightCount] = CURATED_PAIRS[normalizedIdx % CURATED_PAIRS.length];
   const sum = leftCount + rightCount;
 
-  const pairSeed = normalizedIdx + (range === '6-10' ? 3 : 0);
-  const [fallbackLeft, fallbackRight] = pickContrastingPair(pairSeed);
-  const treatSpec = TREAT_PAIRS[pairSeed % TREAT_PAIRS.length];
-  const leftColor = findSwatch(treatSpec.leftColorId, fallbackLeft);
-  const rightColor = findSwatch(treatSpec.rightColorId, fallbackRight);
-
-  const leftItems: AddItem[] = Array.from({ length: leftCount }, (_, i) => ({
-    id: `add-${normalizedIdx}-L-${i}`,
-    side: 'left',
-    indexInGroup: i,
-    treat: treatSpec.leftTreat,
-    color: leftColor,
-    inBowl: false,
-    bowlOrder: null,
-  }));
-
-  const rightItems: AddItem[] = Array.from({ length: rightCount }, (_, i) => ({
-    id: `add-${normalizedIdx}-R-${i}`,
-    side: 'right',
-    indexInGroup: i,
-    treat: treatSpec.rightTreat,
-    color: rightColor,
-    inBowl: false,
-    bowlOrder: null,
-  }));
+  const [fallbackLeft, fallbackRight] = pickContrastingPair(normalizedIdx);
+  const spec = TREAT_PAIRS[normalizedIdx % TREAT_PAIRS.length];
+  const leftColor = findSwatch(spec.leftColorId, fallbackLeft);
+  const rightColor = findSwatch(spec.rightColorId, fallbackRight);
 
   return {
-    range,
     roundIndex: normalizedIdx,
     leftCount,
     rightCount,
     sum,
     leftColor,
     rightColor,
-    leftTreat: treatSpec.leftTreat,
-    rightTreat: treatSpec.rightTreat,
-    items: [...leftItems, ...rightItems],
-    movedCount: 0,
-    phase: 'combine',
-    choices: buildSumChoices(sum, pairSeed, rng),
+    leftTreat: spec.leftTreat,
+    rightTreat: spec.rightTreat,
+    choices: buildChoices(sum, rng),
     misses: 0,
+    complete: false,
   };
-}
-
-export function moveItemToBowl(round: AddRound, itemId: string): MoveItemResult {
-  if (round.phase !== 'combine') {
-    return { round, movedItem: null, newCount: round.movedCount };
-  }
-
-  const target = round.items.find((it) => it.id === itemId && !it.inBowl);
-  if (!target) {
-    return { round, movedItem: null, newCount: round.movedCount };
-  }
-
-  const newCount = round.movedCount + 1;
-  const movedItem: AddItem = { ...target, inBowl: true, bowlOrder: newCount };
-  const nextItems = round.items.map((it) => (it.id === itemId ? movedItem : it));
-  const nextPhase = newCount >= round.sum ? 'pick' : 'combine';
-
-  return {
-    round: {
-      ...round,
-      items: nextItems,
-      movedCount: newCount,
-      phase: nextPhase,
-    },
-    movedItem,
-    newCount,
-  };
-}
-
-export function moveNextItemToBowl(round: AddRound): MoveItemResult {
-  if (round.phase !== 'combine') {
-    return { round, movedItem: null, newCount: round.movedCount };
-  }
-  const nextUnmoved = round.items.find((it) => !it.inBowl);
-  if (!nextUnmoved) {
-    return { round, movedItem: null, newCount: round.movedCount };
-  }
-  return moveItemToBowl(round, nextUnmoved.id);
 }
 
 export function tryPickSum(round: AddRound, value: number): PickSumResult {
-  if (round.phase !== 'pick') {
+  if (round.complete) {
     return { round, outcome: 'ignored', shouldHint: false };
   }
 
   if (value === round.sum) {
     return {
-      round: {
-        ...round,
-        phase: 'complete',
-      },
+      round: { ...round, complete: true },
       outcome: 'correct',
       shouldHint: false,
     };
@@ -254,24 +155,8 @@ export function tryPickSum(round: AddRound, value: number): PickSumResult {
 
   const nextMisses = round.misses + 1;
   return {
-    round: {
-      ...round,
-      misses: nextMisses,
-    },
+    round: { ...round, misses: nextMisses },
     outcome: 'wrong',
     shouldHint: nextMisses >= 2,
   };
-}
-
-export function evaluateBowlDrop(
-  itemRect: { left: number; top: number; width: number; height: number },
-  bowlRect: { left: number; top: number; width: number; height: number },
-): boolean {
-  const pad = 28;
-  return (
-    itemRect.left <= bowlRect.left + bowlRect.width + pad &&
-    itemRect.left + itemRect.width >= bowlRect.left - pad &&
-    itemRect.top <= bowlRect.top + bowlRect.height + pad &&
-    itemRect.top + itemRect.height >= bowlRect.top - pad
-  );
 }

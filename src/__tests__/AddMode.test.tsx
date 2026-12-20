@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { soundEngine } from '../audio/soundEngine';
 import { AddMode } from '../modes/AddMode';
 
-describe('AddMode UI', () => {
+describe('Simplified AddMode UI', () => {
   beforeEach(() => {
     soundEngine.setEnabled(false);
   });
@@ -13,97 +13,54 @@ describe('AddMode UI', () => {
     soundEngine.setEnabled(false);
   });
 
-  it('renders equation strip, two color-coded dishes, glowing + button, and rainbow bowl in combine phase', () => {
+  it('renders both color-coded groups, equation, and 3 answer cards on one screen immediately', () => {
     render(<AddMode />);
 
-    expect(screen.getByRole('button', { name: '1-5' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '6-10' })).toBeInTheDocument();
     expect(screen.getByTestId('add-equation')).toHaveTextContent('1 + 1 = ?');
-    expect(screen.getByRole('button', { name: 'Add treat to bowl' })).toBeInTheDocument();
-    expect(screen.getByTestId('rainbow-bowl')).toBeInTheDocument();
-    expect(screen.queryAllByTestId(/^add-choice-/)).toHaveLength(0);
+    expect(screen.getByTestId('add-group-left')).toBeInTheDocument();
+    expect(screen.getByTestId('add-group-right')).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^add-treat-/)).toHaveLength(2);
+    expect(screen.getAllByTestId(/^add-choice-/)).toHaveLength(3);
   });
 
-  it('combining all treats via item taps or + button reveals 3 number answer cards and allows picking total', () => {
+  it('tapping treats displays count bubble and speaks number when audio is enabled', () => {
+    soundEngine.setEnabled(true);
+    const spy = vi.spyOn(soundEngine, 'speak').mockImplementation(() => {});
     render(<AddMode />);
 
-    // Round 0 in 1-5 is 1 + 1 = 2: tap first treat, then tap '+' for second
-    const dishTreats = screen.getAllByTestId(/^dish-treat-/);
-    expect(dishTreats).toHaveLength(2);
+    fireEvent.click(screen.getByTestId('add-treat-1'));
+    expect(screen.getByTestId('add-count-bubble')).toHaveTextContent('2');
+    expect(spy).toHaveBeenCalledWith('2');
+    spy.mockRestore();
+  });
 
-    fireEvent.click(dishTreats[0]);
-    expect(screen.getAllByTestId(/^bowl-treat-/)).toHaveLength(1);
-    expect(screen.queryAllByTestId(/^add-choice-/)).toHaveLength(0);
+  it('wrong answer wiggles without failing and hints right answer after 2 misses', () => {
+    render(<AddMode />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add treat to bowl' }));
-    expect(screen.getAllByTestId(/^bowl-treat-/)).toHaveLength(2);
+    const wrong = screen.getAllByTestId(/^add-choice-/).find((c) => c.getAttribute('data-value') !== '2')!;
+    fireEvent.click(wrong);
+    expect(wrong.className).toContain('choice-tile--wiggle');
+    expect(screen.queryByTestId('add-choice-hint-dots')).not.toBeInTheDocument();
 
-    const choices = screen.getAllByTestId(/^add-choice-/);
-    expect(choices).toHaveLength(3);
+    fireEvent.click(wrong);
+    expect(screen.getByTestId('add-choice-2').className).toContain('choice-tile--hint');
+    expect(screen.getByTestId('add-choice-hint-dots')).toBeInTheDocument();
+  });
+
+  it('picking the exact sum solves the equation, celebrates, and cancels auto-advance on Next', () => {
+    vi.useFakeTimers();
+    render(<AddMode />);
 
     fireEvent.click(screen.getByTestId('add-choice-2'));
     expect(screen.getByTestId('add-equation')).toHaveTextContent('1 + 1 = 2');
     expect(screen.getByTestId('celebration-overlay')).toBeInTheDocument();
-  });
 
-  it('tapping treats inside the bowl recounts them and speaks count when audio is on', () => {
-    render(<AddMode />);
-
-    const plusBtn = screen.getByRole('button', { name: 'Add treat to bowl' });
-    fireEvent.click(plusBtn);
-    fireEvent.click(plusBtn);
-
-    soundEngine.setEnabled(true);
-    const speakSpy = vi.spyOn(soundEngine, 'speak').mockImplementation(() => {});
-
-    const bowlTreats = screen.getAllByTestId(/^bowl-treat-/);
-    fireEvent.click(bowlTreats[1]);
-
-    expect(screen.getByTestId('bowl-count-badge')).toHaveTextContent('2');
-    expect(speakSpy).toHaveBeenCalledWith('2');
-    speakSpy.mockRestore();
-  });
-
-  it('wrong answer wiggles card without failing and shows mini-dot hint after 2 misses', () => {
-    render(<AddMode />);
-
-    const plusBtn = screen.getByRole('button', { name: 'Add treat to bowl' });
-    fireEvent.click(plusBtn);
-    fireEvent.click(plusBtn);
-
-    const choices = screen.getAllByTestId(/^add-choice-/);
-    const wrongChoice = choices.find((c) => c.getAttribute('data-value') !== '2')!;
-    const correctChoice = screen.getByTestId('add-choice-2');
-
-    fireEvent.click(wrongChoice);
-    expect(wrongChoice.className).toContain('add-choice--wiggle');
-    expect(screen.queryByTestId('add-choice-hint-dots')).not.toBeInTheDocument();
-
-    fireEvent.click(wrongChoice);
-    expect(correctChoice.className).toContain('add-choice--hint');
-    expect(screen.getByTestId('add-choice-hint-dots')).toBeInTheDocument();
-  });
-
-  it('switching range to 6-10 loads a 6-10 sum round and cancels any pending celebration timer', () => {
-    vi.useFakeTimers();
-    render(<AddMode />);
-
-    const plusBtn = screen.getByRole('button', { name: 'Add treat to bowl' });
-    fireEvent.click(plusBtn);
-    fireEvent.click(plusBtn);
-    fireEvent.click(screen.getByTestId('add-choice-2'));
-    expect(screen.getByTestId('celebration-overlay')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: '6-10' }));
-    expect(screen.getByTestId('add-stage')).toHaveAttribute('data-range', '6-10');
-    expect(screen.getByTestId('add-stage')).toHaveAttribute('data-round', '0');
+    fireEvent.click(screen.getByRole('button', { name: 'Next round' }));
+    expect(screen.getByTestId('add-equation')).toHaveTextContent('1 + 2 = ?');
 
     act(() => {
       vi.advanceTimersByTime(5000);
     });
-
-    expect(screen.getByTestId('add-stage')).toHaveAttribute('data-range', '6-10');
-    expect(screen.getByTestId('add-stage')).toHaveAttribute('data-round', '0');
-    expect(screen.getByTestId('add-equation')).toHaveTextContent('3 + 3 = ?');
+    expect(screen.getByTestId('add-stage')).toHaveAttribute('data-round', '1');
   });
 });

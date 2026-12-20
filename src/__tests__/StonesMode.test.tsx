@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { soundEngine } from '../audio/soundEngine';
 import { StonesMode } from '../modes/StonesMode';
 
-describe('StonesMode UI', () => {
+describe('Simplified StonesMode UI', () => {
   beforeEach(() => {
     soundEngine.setEnabled(false);
   });
@@ -13,132 +13,73 @@ describe('StonesMode UI', () => {
     soundEngine.setEnabled(false);
   });
 
-  it('renders 5 bridge stones, frog, range pills (1-10..31-50), and 3 stone choices', () => {
+  it('renders 4 big stones, rotating critter, goal item, and 3 choices with no range pills', () => {
     render(<StonesMode />);
 
-    expect(screen.getByRole('button', { name: '1-10' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '11-20' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '21-30' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '31-50' })).toBeInTheDocument();
-
-    expect(screen.getAllByTestId(/^bridge-stone-/)).toHaveLength(5);
-    expect(screen.getByTestId('stones-frog')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '1-10' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '31-50' })).not.toBeInTheDocument();
+    expect(screen.getAllByTestId(/^bridge-stone-/)).toHaveLength(4);
+    expect(screen.getByTestId('stones-critter')).toHaveAttribute('data-critter', 'frog');
+    expect(screen.getByTestId('stones-goal')).toBeInTheDocument();
     expect(screen.getByTestId('active-gap-stone')).toHaveTextContent('?');
     expect(screen.getAllByTestId(/^stone-choice-/)).toHaveLength(3);
   });
 
-  it('tapping correct stone fills gap, advances frog, and celebrates on round completion', () => {
-    render(<StonesMode />);
-
-    const activeGap = screen.getByTestId('active-gap-stone');
-    const targetVal = activeGap.getAttribute('data-target-value')!;
-    const correctChoice = screen
-      .getAllByTestId(/^stone-choice-/)
-      .find((btn) => btn.getAttribute('data-value') === targetVal)!;
-
-    fireEvent.click(correctChoice);
-
-    expect(screen.getByTestId('celebration-overlay')).toBeInTheDocument();
-    expect(screen.getByTestId('stones-frog')).toHaveAttribute('data-stone-index', '4');
-    expect(screen.getByRole('button', { name: 'Next round' }).className).toContain(
-      'nav-arrow-btn--pulse',
-    );
-  });
-
-  it('tapping wrong stone wiggles it without failing, pulses cue stones, and hints correct stone after 2 misses', () => {
-    render(<StonesMode />);
-
-    const activeGap = screen.getByTestId('active-gap-stone');
-    const targetVal = activeGap.getAttribute('data-target-value')!;
-    const choices = screen.getAllByTestId(/^stone-choice-/);
-    const wrongChoice = choices.find((btn) => btn.getAttribute('data-value') !== targetVal)!;
-    const correctChoice = choices.find((btn) => btn.getAttribute('data-value') === targetVal)!;
-
-    fireEvent.click(wrongChoice);
-    expect(screen.queryByTestId('celebration-overlay')).not.toBeInTheDocument();
-    expect(wrongChoice.className).toContain('stone-choice--wiggle');
-    expect(correctChoice.className).not.toContain('stone-choice--hint');
-
-    fireEvent.click(wrongChoice);
-    expect(correctChoice.className).toContain('stone-choice--hint');
-    expect(screen.getByTestId('active-gap-stone')).toBeInTheDocument();
-  });
-
-  it('switching range pill to 31-50 loads a 31-50 sequence and cancels pending celebration auto-advance timer', () => {
+  it('tapping the right stone fills the gap, hops critter to the goal, and celebrates', () => {
     vi.useFakeTimers();
     render(<StonesMode />);
 
-    const activeGap = screen.getByTestId('active-gap-stone');
-    const targetVal = activeGap.getAttribute('data-target-value')!;
-    const correctChoice = screen
-      .getAllByTestId(/^stone-choice-/)
-      .find((btn) => btn.getAttribute('data-value') === targetVal)!;
+    const target = screen.getByTestId('active-gap-stone').getAttribute('data-target-value')!;
+    fireEvent.click(screen.getByTestId(`stone-choice-${target}`));
 
-    fireEvent.click(correctChoice);
     expect(screen.getByTestId('celebration-overlay')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(screen.getByTestId('stones-critter')).toHaveAttribute('data-stone-index', '3');
+    expect(screen.queryByTestId('stones-goal')).not.toBeInTheDocument();
+  });
 
-    fireEvent.click(screen.getByRole('button', { name: '31-50' }));
-    expect(screen.getByTestId('stones-stage')).toHaveAttribute('data-range', '31-50');
-    expect(screen.getByTestId('stones-stage')).toHaveAttribute('data-round', '0');
+  it('wiggles wrong choice and hints right choice after 2 misses', () => {
+    render(<StonesMode />);
+
+    const target = screen.getByTestId('active-gap-stone').getAttribute('data-target-value')!;
+    const choices = screen.getAllByTestId(/^stone-choice-/);
+    const wrong = choices.find((c) => c.getAttribute('data-value') !== target)!;
+    const right = screen.getByTestId(`stone-choice-${target}`);
+
+    fireEvent.click(wrong);
+    expect(wrong.className).toContain('stone-choice--wiggle');
+    expect(right.className).not.toContain('stone-choice--hint');
+
+    fireEvent.click(wrong);
+    expect(right.className).toContain('stone-choice--hint');
+  });
+
+  it('tapping Next cancels pending celebration auto-advance and loads next critter/round', () => {
+    vi.useFakeTimers();
+    render(<StonesMode />);
+
+    const target = screen.getByTestId('active-gap-stone').getAttribute('data-target-value')!;
+    fireEvent.click(screen.getByTestId(`stone-choice-${target}`));
+    fireEvent.click(screen.getByRole('button', { name: 'Next round' }));
+
+    expect(screen.getByTestId('stones-stage')).toHaveAttribute('data-round', '1');
+    expect(screen.getByTestId('stones-critter')).toHaveAttribute('data-critter', 'bunny');
 
     act(() => {
       vi.advanceTimersByTime(5000);
     });
-
-    expect(screen.getByTestId('stones-stage')).toHaveAttribute('data-range', '31-50');
-    expect(screen.getByTestId('stones-stage')).toHaveAttribute('data-round', '0');
-    expect(Number(screen.getByTestId('bridge-stone-0').textContent)).toBeGreaterThanOrEqual(31);
+    expect(screen.getByTestId('stones-stage')).toHaveAttribute('data-round', '1');
   });
 
-  it('tapping an already-placed stone speaks its number when audio is enabled', () => {
+  it('tapping a visible stone speaks its number when audio is on', () => {
     soundEngine.setEnabled(true);
-    const speakSpy = vi.spyOn(soundEngine, 'speak').mockImplementation(() => {});
+    const spy = vi.spyOn(soundEngine, 'speak').mockImplementation(() => {});
     render(<StonesMode />);
 
-    const stone0 = screen.getByTestId('bridge-stone-0');
-    const expectedText = stone0.textContent!.trim();
-    fireEvent.click(stone0);
-
-    expect(speakSpy).toHaveBeenCalledWith(expectedText);
-    speakSpy.mockRestore();
-  });
-
-  it('dropping a dragged stone far away in open pond space cancels cleanly without triggering a miss', () => {
-    render(<StonesMode />);
-
-    const activeGap = screen.getByTestId('active-gap-stone');
-    const targetVal = activeGap.getAttribute('data-target-value')!;
-    const wrongChoice = screen
-      .getAllByTestId(/^stone-choice-/)
-      .find((btn) => btn.getAttribute('data-value') !== targetVal)!;
-
-    vi.spyOn(activeGap, 'getBoundingClientRect').mockReturnValue({
-      left: 400,
-      top: 150,
-      width: 100,
-      height: 100,
-      right: 500,
-      bottom: 250,
-      x: 400,
-      y: 150,
-      toJSON: () => {},
-    });
-    vi.spyOn(wrongChoice, 'getBoundingClientRect').mockReturnValue({
-      left: 40,
-      top: 520,
-      width: 100,
-      height: 100,
-      right: 140,
-      bottom: 620,
-      x: 40,
-      y: 520,
-      toJSON: () => {},
-    });
-
-    fireEvent.pointerDown(wrongChoice, { pointerId: 1, clientX: 90, clientY: 570 });
-    fireEvent.pointerMove(wrongChoice, { pointerId: 1, clientX: 130, clientY: 540 });
-    fireEvent.pointerUp(wrongChoice, { pointerId: 1, clientX: 130, clientY: 540 });
-
-    expect(wrongChoice.className).not.toContain('stone-choice--wiggle');
+    fireEvent.click(screen.getByTestId('bridge-stone-0'));
+    expect(spy).toHaveBeenCalledWith('1');
+    spy.mockRestore();
   });
 });

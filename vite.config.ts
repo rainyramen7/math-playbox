@@ -18,7 +18,7 @@ export default defineConfig({
         name: 'Math Playbox',
         short_name: 'Math Play',
         description:
-          'Offline colorful math playbox for toddlers: Rainbow Stepping Stones (1-50) and Rainbow Bowl Add (2-10)',
+          'Offline colorful math playbox for toddlers: Stepping Stones (1-50), Rainbow Add, and Pop & Take Away Subtraction',
         start_url: '/math-playbox/',
         scope: '/math-playbox/',
         display: 'standalone',
