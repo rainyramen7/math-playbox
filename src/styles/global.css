@@ -356,7 +356,7 @@ button:active {
 .choice-tile-num,
 .stone-choice-num {
   color: #ffffff;
-  font-size: clamp(42px, 5.4vw, 60px);
+  font-size: clamp(48px, 6.4vw, 70px);
   font-weight: 900;
   line-height: 1;
   text-shadow: 0 3px 0 rgba(45, 42, 50, 0.24);
@@ -594,13 +594,13 @@ button:active {
 }
 
 .simple-eq-badge {
-  width: clamp(54px, 6.2vw, 72px);
-  height: clamp(54px, 6.2vw, 72px);
+  width: clamp(58px, 6.8vw, 76px);
+  height: clamp(58px, 6.8vw, 76px);
   border-radius: 50%;
   background: #f4eee3;
   border: 5px solid var(--ink-dark);
   color: var(--ink-dark);
-  font-size: clamp(32px, 4vw, 44px);
+  font-size: clamp(38px, 4.6vw, 52px);
   font-weight: 900;
   display: flex;
   align-items: center;
@@ -608,14 +608,14 @@ button:active {
 }
 
 .simple-answer-slot {
-  min-width: clamp(88px, 10.5vw, 118px);
-  height: clamp(92px, 12vw, 124px);
-  padding: 0 14px;
-  border-radius: 30px;
+  min-width: clamp(102px, 12vw, 134px);
+  height: clamp(104px, 13.5vw, 136px);
+  padding: 0 16px;
+  border-radius: 32px;
   background: #fff4cc;
   border: 7px dashed #ff9f1c;
   color: #ff9f1c;
-  font-size: clamp(44px, 5.4vw, 62px);
+  font-size: clamp(54px, 6.8vw, 76px);
   font-weight: 900;
   display: flex;
   align-items: center;
@@ -659,46 +659,49 @@ button:active {
 
 .treat-count-bubble {
   position: absolute;
-  top: -8px;
-  right: -8px;
-  min-width: 36px;
-  height: 36px;
-  padding: 0 8px;
+  top: -12px;
+  right: -12px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0 10px;
   border-radius: 999px;
   background: var(--ink-dark);
+  border: 3px solid #ffffff;
   color: #ffffff;
-  font-size: 20px;
+  font-size: 26px;
   font-weight: 900;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(45, 42, 50, 0.25);
+  box-shadow: 0 4px 12px rgba(45, 42, 50, 0.28);
   pointer-events: none;
   animation: popSnap 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .simple-add-num-badge {
-  min-width: 58px;
-  height: 46px;
-  padding: 0 18px;
+  min-width: 76px;
+  height: 62px;
+  padding: 0 22px;
   border-radius: 999px;
-  border: 4px solid var(--ink-dark);
+  border: 5px solid var(--ink-dark);
   color: #ffffff;
-  font-size: 28px;
+  font-size: clamp(36px, 4.4vw, 48px);
   font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 2px 0 rgba(45, 42, 50, 0.24);
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
 .simple-plus-badge {
-  width: clamp(64px, 7.5vw, 84px);
-  height: clamp(64px, 7.5vw, 84px);
+  width: clamp(66px, 7.6vw, 86px);
+  height: clamp(66px, 7.6vw, 86px);
   border-radius: 50%;
   background: #ffca3a;
   border: 6px solid var(--ink-dark);
   color: var(--ink-dark);
-  font-size: clamp(38px, 4.5vw, 52px);
+  font-size: clamp(42px, 5vw, 58px);
   font-weight: 900;
   display: flex;
   align-items: center;

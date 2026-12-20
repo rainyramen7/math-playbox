@@ -30,9 +30,16 @@ describe('SubtractMode UI', () => {
     fireEvent.click(screen.getByTestId('balloon-0'));
     expect(screen.getByTestId('balloon-counted-badge-0')).toHaveTextContent('2');
 
-    // Brief pause before transitioning to Pop phase
+    // Holds the completed count long enough for a toddler to register it (still in count phase at 1000ms)
     act(() => {
-      vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(1000);
+    });
+    expect(screen.getByTestId('subtract-stage')).toHaveAttribute('data-phase', 'count');
+    expect(screen.getByTestId('count-prompt')).toHaveTextContent('2!');
+
+    // Transitions smoothly to Pop phase after ~1800ms
+    act(() => {
+      vi.advanceTimersByTime(900);
     });
     expect(screen.getByTestId('subtract-stage')).toHaveAttribute('data-phase', 'pop');
     expect(screen.getByTestId('subtract-equation')).toHaveTextContent('2 − 1 = ?');
@@ -68,7 +75,7 @@ describe('SubtractMode UI', () => {
     fireEvent.click(screen.getByTestId('balloon-0'));
     fireEvent.click(screen.getByTestId('balloon-1'));
     act(() => {
-      vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(1900);
     });
     fireEvent.click(screen.getByTestId('balloon-1'));
 
@@ -94,7 +101,7 @@ describe('SubtractMode UI', () => {
     fireEvent.click(screen.getByTestId('balloon-0'));
     fireEvent.click(screen.getByTestId('balloon-1'));
     act(() => {
-      vi.advanceTimersByTime(750);
+      vi.advanceTimersByTime(1900);
     });
     fireEvent.click(screen.getByTestId('balloon-1'));
     fireEvent.click(screen.getByTestId('subtract-choice-1'));

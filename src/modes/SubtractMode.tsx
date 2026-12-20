@@ -13,7 +13,7 @@ import {
 
 const RECOUNT_STEP_MS = 650;
 const RECOUNT_END_HOLD_MS = 900;
-const COUNT_TO_POP_DELAY_MS = 700;
+const COUNT_TO_POP_DELAY_MS = 1800;
 
 function BalloonSvg({
   hex,
