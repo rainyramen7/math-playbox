@@ -5,6 +5,9 @@ import { NavArrowButton } from '../components/NavArrowButton';
 import { createAddRound, tryPickSum, type AddRound } from './add/addLogic';
 import { TreatSvg } from './add/treatSvgs';
 
+const RECOUNT_STEP_MS = 650;
+const RECOUNT_END_HOLD_MS = 900;
+
 export function AddMode() {
   const [roundIndex, setRoundIndex] = useState(0);
   const [round, setRound] = useState<AddRound>(() => createAddRound(0));
@@ -68,7 +71,7 @@ export function AddMode() {
     countTimersRef.current = [];
     setActiveCountIdx(globalIdx);
     countTimersRef.current.push(
-      window.setTimeout(() => setActiveCountIdx(null), 650),
+      window.setTimeout(() => setActiveCountIdx(null), 900),
     );
     soundEngine.playStepNote(globalIdx);
     soundEngine.speak(String(globalIdx + 1));
@@ -77,11 +80,21 @@ export function AddMode() {
   const runRecountWave = useCallback((total: number) => {
     for (const id of countTimersRef.current) window.clearTimeout(id);
     countTimersRef.current = [];
-    for (let i = 0; i < total; i++) {
-      countTimersRef.current.push(window.setTimeout(() => setActiveCountIdx(i), i * 180));
+    if (total <= 0) return;
+    setActiveCountIdx(0);
+    for (let i = 1; i < total; i++) {
+      countTimersRef.current.push(
+        window.setTimeout(() => {
+          setActiveCountIdx(i);
+          soundEngine.playStepNote(i);
+        }, i * RECOUNT_STEP_MS),
+      );
     }
     countTimersRef.current.push(
-      window.setTimeout(() => setActiveCountIdx(null), total * 180 + 280),
+      window.setTimeout(
+        () => setActiveCountIdx(null),
+        Math.max(0, total - 1) * RECOUNT_STEP_MS + RECOUNT_END_HOLD_MS,
+      ),
     );
   }, []);
 
@@ -104,7 +117,7 @@ export function AddMode() {
 
     setWigglingVal(value);
     if (wiggleTimerRef.current !== null) window.clearTimeout(wiggleTimerRef.current);
-    wiggleTimerRef.current = window.setTimeout(() => setWigglingVal(null), 440);
+    wiggleTimerRef.current = window.setTimeout(() => setWigglingVal(null), 520);
     soundEngine.playWiggle();
     runRecountWave(current.sum);
   };
@@ -145,7 +158,7 @@ export function AddMode() {
           );
         })}
       </div>
-      <span className="simple-add-num-badge" style={{ backgroundColor: hex }}>
+      <span className="simple-add-num-badge" style={{ backgroundColor: hex }} data-testid={`add-count-${side}`}>
         {count}
       </span>
     </div>
@@ -174,20 +187,8 @@ export function AddMode() {
       </header>
 
       <div className="simple-card simple-card--add">
-        <div
-          className={`equation-pill${round.complete ? ' equation-pill--solved' : ''}`}
-          data-testid="add-equation"
-        >
-          <span style={{ color: round.leftColor.hex }}>{round.leftCount}</span>
-          <span> + </span>
-          <span style={{ color: round.rightColor.hex }}>{round.rightCount}</span>
-          <span> = </span>
-          <span style={{ color: round.complete ? '#2EC4B6' : '#FF9F1C' }}>
-            {round.complete ? round.sum : '?'}
-          </span>
-        </div>
-
-        <div className="simple-add-stage">
+        {/* Single unified visual equation — no duplicate top equation strip */}
+        <div className="unified-add-equation" data-testid="add-equation">
           {renderGroup(
             round.leftCount,
             round.leftTreat,
@@ -207,6 +208,17 @@ export function AddMode() {
             round.leftCount,
             'right',
           )}
+          <div className="simple-equals-row">
+            <div className="simple-eq-badge" aria-hidden="true">
+              =
+            </div>
+            <div
+              className={`simple-answer-slot${round.complete ? ' simple-answer-slot--solved' : ''}`}
+              data-testid="add-answer-slot"
+            >
+              {round.complete ? round.sum : '?'}
+            </div>
+          </div>
         </div>
 
         <div className="choices-row" aria-label="Total choices">

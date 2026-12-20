@@ -3,20 +3,28 @@ import { soundEngine } from '../audio/soundEngine';
 import { CelebrationOverlay } from '../components/CelebrationOverlay';
 import { NavArrowButton } from '../components/NavArrowButton';
 import {
+  advanceToPopPhase,
+  countBalloon,
   createSubtractRound,
   popTargetBalloon,
   tryPickDifference,
   type SubtractRound,
 } from './subtract/subtractLogic';
 
+const RECOUNT_STEP_MS = 650;
+const RECOUNT_END_HOLD_MS = 900;
+const COUNT_TO_POP_DELAY_MS = 700;
+
 function BalloonSvg({
   hex,
   glowing,
   compact,
+  counted,
 }: {
   hex: string;
   glowing: boolean;
   compact: boolean;
+  counted: boolean;
 }) {
   const width = compact ? 70 : 88;
   const height = compact ? 106 : 132;
@@ -26,7 +34,13 @@ function BalloonSvg({
       height={height}
       viewBox="0 0 84 128"
       fill="none"
-      className={glowing ? 'balloon-svg balloon-svg--glow' : 'balloon-svg balloon-svg--float'}
+      className={
+        glowing
+          ? 'balloon-svg balloon-svg--glow'
+          : counted
+            ? 'balloon-svg balloon-svg--counted'
+            : 'balloon-svg balloon-svg--float'
+      }
       aria-hidden="true"
     >
       <path d="M42 84 Q37 106 46 124" stroke="#2D2A32" strokeWidth="4.2" strokeLinecap="round" />
@@ -40,6 +54,17 @@ function BalloonSvg({
           stroke="#FF9F1C"
           strokeWidth="6"
           strokeDasharray="10 7"
+        />
+      )}
+      {counted && !glowing && (
+        <ellipse
+          cx="42"
+          cy="46"
+          rx="36"
+          ry="41"
+          fill="none"
+          stroke="#8AC926"
+          strokeWidth="5"
         />
       )}
       <ellipse cx="42" cy="46" rx="31" ry="37" fill={hex} stroke="#2D2A32" strokeWidth="5" />
@@ -77,6 +102,7 @@ export function SubtractMode() {
   roundRef.current = round;
 
   const nextTimerRef = useRef<number | null>(null);
+  const startPopTimerRef = useRef<number | null>(null);
   const wiggleTimerRef = useRef<number | null>(null);
   const countTimersRef = useRef<number[]>([]);
 
@@ -84,6 +110,10 @@ export function SubtractMode() {
     if (nextTimerRef.current !== null) {
       window.clearTimeout(nextTimerRef.current);
       nextTimerRef.current = null;
+    }
+    if (startPopTimerRef.current !== null) {
+      window.clearTimeout(startPopTimerRef.current);
+      startPopTimerRef.current = null;
     }
     if (wiggleTimerRef.current !== null) {
       window.clearTimeout(wiggleTimerRef.current);
@@ -126,17 +156,53 @@ export function SubtractMode() {
   const runRecountWave = useCallback((remainingCount: number) => {
     for (const id of countTimersRef.current) window.clearTimeout(id);
     countTimersRef.current = [];
-    for (let i = 0; i < remainingCount; i++) {
-      countTimersRef.current.push(window.setTimeout(() => setActiveCountId(i), i * 200));
+    if (remainingCount <= 0) return;
+    setActiveCountId(0);
+    for (let i = 1; i < remainingCount; i++) {
+      countTimersRef.current.push(
+        window.setTimeout(() => {
+          setActiveCountId(i);
+          soundEngine.playStepNote(i);
+        }, i * RECOUNT_STEP_MS),
+      );
     }
     countTimersRef.current.push(
-      window.setTimeout(() => setActiveCountId(null), remainingCount * 200 + 300),
+      window.setTimeout(
+        () => setActiveCountId(null),
+        Math.max(0, remainingCount - 1) * RECOUNT_STEP_MS + RECOUNT_END_HOLD_MS,
+      ),
     );
   }, []);
 
   const handleBalloonClick = (balloonId: number, isTarget: boolean) => {
     const current = roundRef.current;
-    if (isTarget) {
+
+    // Beat 1: Count every balloon first!
+    if (current.phase === 'count') {
+      const result = countBalloon(current, balloonId);
+      if (result.outcome === 'ignored') return;
+      roundRef.current = result.round;
+      setRound(result.round);
+      soundEngine.playStepNote(result.countOrder - 1);
+
+      if (result.allCounted) {
+        soundEngine.speak(`${result.round.total}! Now pop ${result.round.take}!`);
+        if (startPopTimerRef.current !== null) {
+          window.clearTimeout(startPopTimerRef.current);
+        }
+        startPopTimerRef.current = window.setTimeout(() => {
+          const nextRound = advanceToPopPhase(roundRef.current);
+          roundRef.current = nextRound;
+          setRound(nextRound);
+        }, COUNT_TO_POP_DELAY_MS);
+      } else {
+        soundEngine.speak(String(result.countOrder));
+      }
+      return;
+    }
+
+    // Beat 2: Pop the glowing coral balloon(s)!
+    if (current.phase === 'pop' && isTarget) {
       const result = popTargetBalloon(current, balloonId);
       if (result.outcome === 'ignored') return;
       roundRef.current = result.round;
@@ -150,7 +216,7 @@ export function SubtractMode() {
     for (const id of countTimersRef.current) window.clearTimeout(id);
     countTimersRef.current = [];
     setActiveCountId(balloonId);
-    countTimersRef.current.push(window.setTimeout(() => setActiveCountId(null), 650));
+    countTimersRef.current.push(window.setTimeout(() => setActiveCountId(null), 900));
     soundEngine.playStepNote(balloonId);
     soundEngine.speak(String(balloonId + 1));
   };
@@ -174,20 +240,23 @@ export function SubtractMode() {
 
     setWigglingVal(value);
     if (wiggleTimerRef.current !== null) window.clearTimeout(wiggleTimerRef.current);
-    wiggleTimerRef.current = window.setTimeout(() => setWigglingVal(null), 440);
+    wiggleTimerRef.current = window.setTimeout(() => setWigglingVal(null), 520);
     soundEngine.playWiggle();
     runRecountWave(current.answer);
   };
 
   const isCompact = round.total >= 7;
+  const isCountingPhase = round.phase === 'count';
   const remainingToPop = round.take - round.poppedCount;
   const isComplete = round.phase === 'complete';
+  const allCountedPendingPop = isCountingPhase && round.countedCount >= round.total;
 
   return (
     <section
       className="mode-shell"
       aria-label="Pop and Take Away"
       data-testid="subtract-stage"
+      data-phase={round.phase}
       data-round={roundIndex}
     >
       <header className="mode-topbar">
@@ -210,13 +279,19 @@ export function SubtractMode() {
           className={`equation-pill${isComplete ? ' equation-pill--solved' : ' equation-pill--sub'}`}
           data-testid="subtract-equation"
         >
-          <span style={{ color: '#38B6FF' }}>{round.total}</span>
-          <span> − </span>
-          <span style={{ color: '#FF4D6D' }}>{round.take}</span>
-          <span> = </span>
-          <span style={{ color: isComplete ? '#2EC4B6' : '#FF4D6D' }}>
-            {isComplete ? round.answer : '?'}
+          <span style={{ color: isCountingPhase ? '#2EC4B6' : '#38B6FF' }}>
+            {isCountingPhase ? (round.countedCount > 0 ? round.countedCount : '?') : round.total}
           </span>
+          {!isCountingPhase && (
+            <>
+              <span> − </span>
+              <span style={{ color: '#FF4D6D' }}>{round.take}</span>
+              <span> = </span>
+              <span style={{ color: isComplete ? '#2EC4B6' : '#FF4D6D' }}>
+                {isComplete ? round.answer : '?'}
+              </span>
+            </>
+          )}
         </div>
 
         <div className={`balloons-stage${isCompact ? ' balloons-stage--compact' : ''}`}>
@@ -234,19 +309,44 @@ export function SubtractMode() {
               );
             }
 
-            const isCounting = activeCountId === b.id;
+            const showTargetGlow = round.phase === 'pop' && b.isTarget;
+            const showCountPhaseBadge = isCountingPhase && b.counted && b.countOrder !== null;
+            const isRecounting = !isCountingPhase && activeCountId === b.id;
+
             return (
               <button
                 key={b.id}
                 type="button"
                 data-testid={`balloon-${b.id}`}
                 data-target={String(b.isTarget)}
-                aria-label={b.isTarget ? 'Pop balloon' : `Balloon ${b.id + 1}`}
-                className={`balloon-btn${isCounting ? ' balloon-btn--count' : ''}`}
+                data-counted={String(b.counted)}
+                aria-label={
+                  isCountingPhase
+                    ? b.counted
+                      ? `Counted ${b.countOrder}`
+                      : 'Count balloon'
+                    : showTargetGlow
+                      ? 'Pop balloon'
+                      : `Balloon ${b.id + 1}`
+                }
+                className={`balloon-btn${isRecounting || showCountPhaseBadge ? ' balloon-btn--count' : ''}`}
                 onClick={() => handleBalloonClick(b.id, b.isTarget)}
               >
-                <BalloonSvg hex={b.color.hex} glowing={b.isTarget} compact={isCompact} />
-                {isCounting && (
+                <BalloonSvg
+                  hex={b.color.hex}
+                  glowing={showTargetGlow}
+                  counted={isCountingPhase && b.counted}
+                  compact={isCompact}
+                />
+                {showCountPhaseBadge && (
+                  <span
+                    className="balloon-fixed-badge"
+                    data-testid={`balloon-counted-badge-${b.id}`}
+                  >
+                    {b.countOrder}
+                  </span>
+                )}
+                {isRecounting && (
                   <span className="treat-count-bubble" data-testid="balloon-count-bubble">
                     {b.id + 1}
                   </span>
@@ -256,12 +356,33 @@ export function SubtractMode() {
           })}
         </div>
 
-        <div className="choices-row" aria-label="Remaining choices">
-          {round.phase === 'pop' ? (
+        <div className="choices-row" aria-label="Round action">
+          {isCountingPhase && (
+            <div
+              className={`count-prompt-pill${allCountedPendingPop ? ' count-prompt-pill--done' : ''}`}
+              data-testid="count-prompt"
+            >
+              <span>{allCountedPendingPop ? `${round.total}!` : 'Count!'}</span>
+              <span className="count-prompt-dots" aria-hidden="true">
+                {Array.from({ length: round.total }, (_, i) => (
+                  <span
+                    key={i}
+                    className={`count-prompt-dot${
+                      i < round.countedCount ? ' count-prompt-dot--filled' : ''
+                    }`}
+                  />
+                ))}
+              </span>
+            </div>
+          )}
+
+          {round.phase === 'pop' && (
             <div className="pop-prompt-pill" data-testid="pop-prompt">
               Pop {remainingToPop}!
             </div>
-          ) : (
+          )}
+
+          {(round.phase === 'pick' || round.phase === 'complete') &&
             round.choices.map((choice) => {
               const isCorrect = choice.value === round.answer;
               const isWiggling = wigglingVal === choice.value;
@@ -295,8 +416,7 @@ export function SubtractMode() {
                   )}
                 </button>
               );
-            })
-          )}
+            })}
         </div>
       </div>
 

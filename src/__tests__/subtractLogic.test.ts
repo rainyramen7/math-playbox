@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import {
+  advanceToPopPhase,
+  countBalloon,
   createSubtractRound,
   popTargetBalloon,
   tryPickDifference,
 } from '../modes/subtract/subtractLogic';
 
 describe('Pop & Take Away subtraction logic', () => {
-  it('starts small (2-1) and ramps cleanly up to 10-4 with valid balloon targets', () => {
+  it('starts in count phase and ramps cleanly from 2-1 up to 10-4', () => {
     const r0 = createSubtractRound(0, () => 0.5);
     expect([r0.total, r0.take, r0.answer]).toEqual([2, 1, 1]);
-    expect(r0.balloons.filter((b) => b.isTarget)).toHaveLength(1);
-    expect(r0.phase).toBe('pop');
+    expect(r0.phase).toBe('count');
+    expect(r0.countedCount).toBe(0);
 
     for (let i = 0; i < 20; i++) {
       const round = createSubtractRound(i, () => 0.3);
@@ -24,8 +26,42 @@ describe('Pop & Take Away subtraction logic', () => {
     }
   });
 
-  it('ignores non-target pops and transitions to pick phase once all target balloons pop', () => {
+  it('counts balloons idempotently in any order before advancing to pop phase', () => {
     const r = createSubtractRound(1, () => 0.5); // 3 - 1 = 2
+    // Trying to pop before counting is ignored
+    expect(popTargetBalloon(r, 2).outcome).toBe('ignored');
+
+    const c1 = countBalloon(r, 2);
+    expect(c1.outcome).toBe('counted');
+    expect(c1.countOrder).toBe(1);
+    expect(c1.allCounted).toBe(false);
+
+    // Duplicate tap ignored
+    const dup = countBalloon(c1.round, 2);
+    expect(dup.outcome).toBe('ignored');
+    expect(dup.round.countedCount).toBe(1);
+
+    const c2 = countBalloon(c1.round, 0);
+    expect(c2.countOrder).toBe(2);
+    expect(c2.allCounted).toBe(false);
+    // Cannot advance early
+    expect(advanceToPopPhase(c2.round).phase).toBe('count');
+
+    const c3 = countBalloon(c2.round, 1);
+    expect(c3.countOrder).toBe(3);
+    expect(c3.allCounted).toBe(true);
+
+    const popRound = advanceToPopPhase(c3.round);
+    expect(popRound.phase).toBe('pop');
+  });
+
+  it('ignores non-target pops and transitions to pick phase once all target balloons pop', () => {
+    let r = createSubtractRound(1, () => 0.5); // 3 - 1 = 2
+    for (const b of r.balloons) {
+      r = countBalloon(r, b.id).round;
+    }
+    r = advanceToPopPhase(r);
+
     const nonTarget = r.balloons.find((b) => !b.isTarget)!;
     const target = r.balloons.find((b) => b.isTarget)!;
 
@@ -38,13 +74,16 @@ describe('Pop & Take Away subtraction logic', () => {
     expect(popped.poppedCount).toBe(1);
     expect(popped.round.phase).toBe('pick');
 
-    // Double pop ignored
     const dup = popTargetBalloon(popped.round, target.id);
     expect(dup.outcome).toBe('ignored');
   });
 
   it('hints after 2 wrong answers and completes on exact difference', () => {
-    const r = createSubtractRound(2, () => 0.5); // 4 - 1 = 3
+    let r = createSubtractRound(2, () => 0.5); // 4 - 1 = 3
+    for (const b of r.balloons) {
+      r = countBalloon(r, b.id).round;
+    }
+    r = advanceToPopPhase(r);
     const target = r.balloons.find((b) => b.isTarget)!;
     const pickPhase = popTargetBalloon(r, target.id).round;
     const wrong = pickPhase.choices.find((c) => c.value !== 3)!.value;

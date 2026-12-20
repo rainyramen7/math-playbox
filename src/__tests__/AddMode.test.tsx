@@ -13,12 +13,14 @@ describe('Simplified AddMode UI', () => {
     soundEngine.setEnabled(false);
   });
 
-  it('renders both color-coded groups, equation, and 3 answer cards on one screen immediately', () => {
+  it('renders a single unified visual equation with no duplicate top numbers', () => {
     render(<AddMode />);
 
-    expect(screen.getByTestId('add-equation')).toHaveTextContent('1 + 1 = ?');
     expect(screen.getByTestId('add-group-left')).toBeInTheDocument();
     expect(screen.getByTestId('add-group-right')).toBeInTheDocument();
+    expect(screen.getByTestId('add-count-left')).toHaveTextContent('1');
+    expect(screen.getByTestId('add-count-right')).toHaveTextContent('1');
+    expect(screen.getByTestId('add-answer-slot')).toHaveTextContent('?');
     expect(screen.getAllByTestId(/^add-treat-/)).toHaveLength(2);
     expect(screen.getAllByTestId(/^add-choice-/)).toHaveLength(3);
   });
@@ -34,29 +36,45 @@ describe('Simplified AddMode UI', () => {
     spy.mockRestore();
   });
 
-  it('wrong answer wiggles without failing and hints right answer after 2 misses', () => {
+  it('wrong answer plays a gentle, slow recount wave (~650ms per fruit) and hints after 2 misses', () => {
+    vi.useFakeTimers();
     render(<AddMode />);
 
     const wrong = screen.getAllByTestId(/^add-choice-/).find((c) => c.getAttribute('data-value') !== '2')!;
     fireEvent.click(wrong);
     expect(wrong.className).toContain('choice-tile--wiggle');
-    expect(screen.queryByTestId('add-choice-hint-dots')).not.toBeInTheDocument();
+    expect(screen.getByTestId('add-count-bubble')).toHaveTextContent('1');
 
+    // Still showing 1 after 400ms (slow enough for a toddler to follow!)
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(screen.getByTestId('add-count-bubble')).toHaveTextContent('1');
+
+    // Advances to 2 around 650ms
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(screen.getByTestId('add-count-bubble')).toHaveTextContent('2');
+
+    // Second miss shows persistent mini-dot hint on the correct card
     fireEvent.click(wrong);
     expect(screen.getByTestId('add-choice-2').className).toContain('choice-tile--hint');
     expect(screen.getByTestId('add-choice-hint-dots')).toBeInTheDocument();
   });
 
-  it('picking the exact sum solves the equation, celebrates, and cancels auto-advance on Next', () => {
+  it('picking the exact sum solves the answer slot, celebrates, and cancels auto-advance on Next', () => {
     vi.useFakeTimers();
     render(<AddMode />);
 
     fireEvent.click(screen.getByTestId('add-choice-2'));
-    expect(screen.getByTestId('add-equation')).toHaveTextContent('1 + 1 = 2');
+    expect(screen.getByTestId('add-answer-slot')).toHaveTextContent('2');
     expect(screen.getByTestId('celebration-overlay')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Next round' }));
-    expect(screen.getByTestId('add-equation')).toHaveTextContent('1 + 2 = ?');
+    expect(screen.getByTestId('add-count-left')).toHaveTextContent('1');
+    expect(screen.getByTestId('add-count-right')).toHaveTextContent('2');
+    expect(screen.getByTestId('add-answer-slot')).toHaveTextContent('?');
 
     act(() => {
       vi.advanceTimersByTime(5000);

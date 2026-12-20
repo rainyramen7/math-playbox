@@ -5,8 +5,8 @@ An offline-first, muted-by-default iPad web app (PWA) for toddlers — bringing 
 ## Three Simple Play Modes
 
 1. **Stepping Stones (`1–50`):** Starts tiny (`1, 2, ?, 4`) and ramps gently up through teens, twenties, decade bridges (`28, 29, ?, 31`), and `50`. Always 4 big stones with 1 missing `?` — tap the missing number and watch a rotating critter (frog, bunny, duck, or dino) hop across to grab the spinning star or berry!
-2. **Rainbow Add (1 screen):** Two bright color-coded fruit groups sit right next to a glowing `+` — tap fruits to touch-count (`1, 2, 3…`) and tap the big total card below.
-3. **Pop & Take Away (Subtraction):** Pop the glowing coral balloon(s), see how many balloons remain floating, and tap the big number card below.
+2. **Rainbow Add (1 unified equation):** One clean visual line (`[ Group 1 ] + [ Group 2 ] = [ ? ]`) with zero repeated numbers — tap fruits to touch-count (`1, 2, 3…`), or watch a calm step-by-step recount wave if you miss, then tap the total below.
+3. **Pop & Take Away (Subtraction):** First tap every balloon to count how many there are (`1, 2, 3…`), then pop the glowing coral balloon(s) to take away, and tap how many balloons are left.
 
 ## Muted by Default + Optional Sound
 

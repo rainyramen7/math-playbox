@@ -3,6 +3,8 @@ import { TODDLER_PALETTE, type ColorSwatch } from '../../palette';
 export interface BalloonItem {
   id: number;
   isTarget: boolean;
+  counted: boolean;
+  countOrder: number | null;
   popped: boolean;
   color: ColorSwatch;
 }
@@ -18,10 +20,18 @@ export interface SubtractRound {
   take: number;
   answer: number;
   balloons: BalloonItem[];
+  countedCount: number;
   poppedCount: number;
-  phase: 'pop' | 'pick' | 'complete';
+  phase: 'count' | 'pop' | 'pick' | 'complete';
   choices: SubtractChoice[];
   misses: number;
+}
+
+export interface CountBalloonResult {
+  round: SubtractRound;
+  outcome: 'counted' | 'ignored';
+  countOrder: number;
+  allCounted: boolean;
 }
 
 export interface PopBalloonResult {
@@ -75,7 +85,12 @@ function buildChoices(answer: number, total: number, rng: () => number): Subtrac
   for (const offset of offsets) {
     if (distractors.length >= 2) break;
     const candidate = answer + offset;
-    if (candidate >= 1 && candidate <= Math.max(total, answer + 2) && candidate !== answer && !distractors.includes(candidate)) {
+    if (
+      candidate >= 1 &&
+      candidate <= Math.max(total, answer + 2) &&
+      candidate !== answer &&
+      !distractors.includes(candidate)
+    ) {
       distractors.push(candidate);
     }
   }
@@ -102,6 +117,8 @@ export function createSubtractRound(
     return {
       id,
       isTarget,
+      counted: false,
+      countOrder: null,
       popped: false,
       color: isTarget
         ? targetColor
@@ -115,10 +132,45 @@ export function createSubtractRound(
     take,
     answer,
     balloons,
+    countedCount: 0,
     poppedCount: 0,
-    phase: 'pop',
+    phase: 'count',
     choices: buildChoices(answer, total, rng),
     misses: 0,
+  };
+}
+
+export function countBalloon(round: SubtractRound, balloonId: number): CountBalloonResult {
+  if (round.phase !== 'count') {
+    return { round, outcome: 'ignored', countOrder: round.countedCount, allCounted: round.countedCount >= round.total };
+  }
+  const target = round.balloons.find((b) => b.id === balloonId && !b.counted);
+  if (!target) {
+    return { round, outcome: 'ignored', countOrder: round.countedCount, allCounted: round.countedCount >= round.total };
+  }
+  const nextCounted = round.countedCount + 1;
+  const nextBalloons = round.balloons.map((b) =>
+    b.id === balloonId ? { ...b, counted: true, countOrder: nextCounted } : b,
+  );
+  return {
+    round: {
+      ...round,
+      balloons: nextBalloons,
+      countedCount: nextCounted,
+    },
+    outcome: 'counted',
+    countOrder: nextCounted,
+    allCounted: nextCounted >= round.total,
+  };
+}
+
+export function advanceToPopPhase(round: SubtractRound): SubtractRound {
+  if (round.phase !== 'count' || round.countedCount < round.total) {
+    return round;
+  }
+  return {
+    ...round,
+    phase: 'pop',
   };
 }
 

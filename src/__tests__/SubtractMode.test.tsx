@@ -13,33 +13,89 @@ describe('SubtractMode UI', () => {
     soundEngine.setEnabled(false);
   });
 
-  it('starts in pop phase with Pop 1! prompt and hides answer tiles until glowing balloon is popped', () => {
+  it('starts in count phase, counts all balloons first, then moves into pop phase and pick phase', () => {
+    vi.useFakeTimers();
     render(<SubtractMode />);
 
-    expect(screen.getByTestId('subtract-equation')).toHaveTextContent('2 − 1 = ?');
-    expect(screen.getByTestId('pop-prompt')).toHaveTextContent('Pop 1!');
+    expect(screen.getByTestId('subtract-stage')).toHaveAttribute('data-phase', 'count');
+    expect(screen.getByTestId('count-prompt')).toHaveTextContent('Count!');
+    expect(screen.queryByTestId('pop-prompt')).not.toBeInTheDocument();
     expect(screen.queryAllByTestId(/^subtract-choice-/)).toHaveLength(0);
 
+    // Count balloons in any order
+    fireEvent.click(screen.getByTestId('balloon-1'));
+    expect(screen.getByTestId('balloon-counted-badge-1')).toHaveTextContent('1');
+    expect(screen.getByTestId('subtract-equation')).toHaveTextContent('1');
+
+    fireEvent.click(screen.getByTestId('balloon-0'));
+    expect(screen.getByTestId('balloon-counted-badge-0')).toHaveTextContent('2');
+
+    // Brief pause before transitioning to Pop phase
+    act(() => {
+      vi.advanceTimersByTime(750);
+    });
+    expect(screen.getByTestId('subtract-stage')).toHaveAttribute('data-phase', 'pop');
+    expect(screen.getByTestId('subtract-equation')).toHaveTextContent('2 − 1 = ?');
+    expect(screen.getByTestId('pop-prompt')).toHaveTextContent('Pop 1!');
+
+    // Pop glowing target balloon -> reveals answer choices
     fireEvent.click(screen.getByTestId('balloon-1'));
     expect(screen.getByTestId('balloon-popped-1')).toBeInTheDocument();
     expect(screen.getAllByTestId(/^subtract-choice-/)).toHaveLength(3);
   });
 
-  it('tapping a remaining balloon bounces it and speaks its count when audio is on', () => {
-    soundEngine.setEnabled(true);
-    const spy = vi.spyOn(soundEngine, 'speak').mockImplementation(() => {});
+  it('cancels count-to-pop timer cleanly when Next is tapped', () => {
+    vi.useFakeTimers();
     render(<SubtractMode />);
 
     fireEvent.click(screen.getByTestId('balloon-0'));
+    fireEvent.click(screen.getByTestId('balloon-1'));
+    fireEvent.click(screen.getByRole('button', { name: 'Next round' }));
+
+    expect(screen.getByTestId('subtract-stage')).toHaveAttribute('data-round', '1');
+    expect(screen.getByTestId('subtract-stage')).toHaveAttribute('data-phase', 'count');
+
+    act(() => {
+      vi.advanceTimersByTime(1500);
+    });
+    expect(screen.getByTestId('subtract-stage')).toHaveAttribute('data-phase', 'count');
+  });
+
+  it('wrong answer runs slow recount wave and hints right answer after 2 misses', () => {
+    vi.useFakeTimers();
+    render(<SubtractMode />);
+
+    fireEvent.click(screen.getByTestId('balloon-0'));
+    fireEvent.click(screen.getByTestId('balloon-1'));
+    act(() => {
+      vi.advanceTimersByTime(750);
+    });
+    fireEvent.click(screen.getByTestId('balloon-1'));
+
+    const wrong = screen.getAllByTestId(/^subtract-choice-/).find((c) => c.getAttribute('data-value') !== '1')!;
+    fireEvent.click(wrong);
+    expect(wrong.className).toContain('choice-tile--wiggle');
     expect(screen.getByTestId('balloon-count-bubble')).toHaveTextContent('1');
-    expect(spy).toHaveBeenCalledWith('1');
-    spy.mockRestore();
+
+    act(() => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(screen.getByTestId('balloon-count-bubble')).toHaveTextContent('1');
+
+    fireEvent.click(wrong);
+    expect(screen.getByTestId('subtract-choice-1').className).toContain('choice-tile--hint');
+    expect(screen.getByTestId('subtract-choice-hint-dots')).toBeInTheDocument();
   });
 
   it('solves equation, celebrates, and cancels stale auto-advance timer on Next', () => {
     vi.useFakeTimers();
     render(<SubtractMode />);
 
+    fireEvent.click(screen.getByTestId('balloon-0'));
+    fireEvent.click(screen.getByTestId('balloon-1'));
+    act(() => {
+      vi.advanceTimersByTime(750);
+    });
     fireEvent.click(screen.getByTestId('balloon-1'));
     fireEvent.click(screen.getByTestId('subtract-choice-1'));
 
@@ -47,24 +103,12 @@ describe('SubtractMode UI', () => {
     expect(screen.getByTestId('celebration-overlay')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Next round' }));
-    expect(screen.getByTestId('subtract-equation')).toHaveTextContent('3 − 1 = ?');
+    expect(screen.getByTestId('subtract-stage')).toHaveAttribute('data-round', '1');
+    expect(screen.getByTestId('subtract-stage')).toHaveAttribute('data-phase', 'count');
 
     act(() => {
       vi.advanceTimersByTime(5000);
     });
     expect(screen.getByTestId('subtract-stage')).toHaveAttribute('data-round', '1');
-  });
-
-  it('wiggles wrong choice and hints right answer after 2 misses', () => {
-    render(<SubtractMode />);
-
-    fireEvent.click(screen.getByTestId('balloon-1'));
-    const wrong = screen.getAllByTestId(/^subtract-choice-/).find((c) => c.getAttribute('data-value') !== '1')!;
-    fireEvent.click(wrong);
-    expect(wrong.className).toContain('choice-tile--wiggle');
-
-    fireEvent.click(wrong);
-    expect(screen.getByTestId('subtract-choice-1').className).toContain('choice-tile--hint');
-    expect(screen.getByTestId('subtract-choice-hint-dots')).toBeInTheDocument();
   });
 });
